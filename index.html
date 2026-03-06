@@ -1,0 +1,248 @@
+import React, { useState, useEffect } from 'react';
+import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Play, RotateCcw, ChevronRight, Trophy, Home } from 'lucide-react';
+
+const GRID_SIZE = 5;
+
+// Bölüm Tanımlamaları (15 Bölüm)
+const LEVELS = [
+  { id: 1, start: [0, 0], end: [0, 2], obstacles: [], title: "Düz Yol" },
+  { id: 2, start: [0, 0], end: [2, 0], obstacles: [], title: "Aşağıya İniş" },
+  { id: 3, start: [0, 0], end: [2, 2], obstacles: [], title: "Çapraz Hedef" },
+  { id: 4, start: [4, 0], end: [0, 0], obstacles: [], title: "Yukarı Tırmanış" },
+  { id: 5, start: [0, 0], end: [4, 4], obstacles: [], title: "Uzun Yolculuk" },
+  { id: 6, start: [0, 0], end: [2, 2], obstacles: [[1, 1]], title: "İlk Engel" },
+  { id: 7, start: [0, 0], end: [0, 4], obstacles: [[0, 2]], title: "Ağın Etrafından Geç" },
+  { id: 8, start: [4, 4], end: [0, 0], obstacles: [[2, 2]], title: "Eve Dönüş" },
+  { id: 9, start: [0, 0], end: [4, 0], obstacles: [[2, 0]], title: "Kestirme Yok" },
+  { id: 10, start: [2, 0], end: [2, 4], obstacles: [[2, 2]], title: "Merkezden Geçiş" },
+  { id: 11, start: [0, 0], end: [4, 4], obstacles: [[1, 1], [3, 3]], title: "Çifte Engel" },
+  { id: 12, start: [0, 4], end: [4, 0], obstacles: [[2, 2], [1, 3]], title: "Zikzak Vakti" },
+  { id: 13, start: [0, 2], end: [4, 2], obstacles: [[1, 2], [3, 2]], title: "Dar Geçit" },
+  { id: 14, start: [0, 0], end: [4, 4], obstacles: [[0, 1], [1, 0], [2, 2]], title: "Köşeye Sıkışma" },
+  { id: 15, start: [2, 2], end: [0, 0], obstacles: [[1, 1], [1, 2], [2, 1]], title: "Büyük Final!" },
+];
+
+const App = () => {
+  const [currentLevelIdx, setCurrentLevelIdx] = useState(0);
+  const [beePos, setBeePos] = useState(LEVELS[0].start);
+  const [commands, setCommands] = useState([]);
+  const [isExecuting, setIsExecuting] = useState(false);
+  const [gameState, setGameState] = useState('playing'); // 'playing', 'won', 'failed'
+  const [message, setMessage] = useState('Arı Vızvız\'ı çiçeğe götür!');
+
+  const level = LEVELS[currentLevelIdx];
+
+  // Komut ekleme
+  const addCommand = (dir) => {
+    if (isExecuting || commands.length >= 10 || gameState === 'won') return;
+    setCommands(prev => [...prev, dir]);
+  };
+
+  // Komutları temizle
+  const clearCommands = () => {
+    if (isExecuting) return;
+    setCommands([]);
+    setBeePos(level.start);
+    setGameState('playing');
+    setMessage('Arı Vızvız\'ı çiçeğe götür!');
+  };
+
+  // Oyunu çalıştır
+  const runGame = async () => {
+    if (commands.length === 0 || isExecuting) return;
+    setIsExecuting(true);
+    let currentPos = [...level.start];
+
+    for (let i = 0; i < commands.length; i++) {
+      const cmd = commands[i];
+      let nextPos = [...currentPos];
+
+      if (cmd === 'UP') nextPos[0] -= 1;
+      if (cmd === 'DOWN') nextPos[0] += 1;
+      if (cmd === 'LEFT') nextPos[1] -= 1;
+      if (cmd === 'RIGHT') nextPos[1] += 1;
+
+      // Sınır kontrolü
+      if (nextPos[0] < 0 || nextPos[0] >= GRID_SIZE || nextPos[1] < 0 || nextPos[1] >= GRID_SIZE) {
+        setGameState('failed');
+        setMessage('Eyvah! Bahçenin dışına çıktık.');
+        setIsExecuting(false);
+        return;
+      }
+
+      // Engel kontrolü
+      if (level.obstacles.some(obs => obs[0] === nextPos[0] && obs[1] === nextPos[1])) {
+        setGameState('failed');
+        setMessage('Örümcek ağına takıldık! Tekrar dene.');
+        setIsExecuting(false);
+        return;
+      }
+
+      currentPos = nextPos;
+      setBeePos(currentPos);
+      // Animasyon hızı
+      await new Promise(r => setTimeout(r, 400));
+    }
+
+    // Hedef kontrolü
+    if (currentPos[0] === level.end[0] && currentPos[1] === level.end[1]) {
+      setGameState('won');
+      setMessage('Harika! Arı Vızvız çiçeğe ulaştı.');
+    } else {
+      setGameState('failed');
+      setMessage('Çiçeğe ulaşamadık. Biraz daha komut ekle!');
+    }
+    setIsExecuting(false);
+  };
+
+  const nextLevel = () => {
+    if (currentLevelIdx < LEVELS.length - 1) {
+      const nextIdx = currentLevelIdx + 1;
+      setCurrentLevelIdx(nextIdx);
+      setBeePos(LEVELS[nextIdx].start);
+      setCommands([]);
+      setGameState('playing');
+      setMessage('Yeni Bölüm! Hadi başlayalım.');
+    } else {
+      setMessage('Tebrikler! Tüm bölümleri bitirdin!');
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-yellow-50 font-sans p-4 flex flex-col items-center select-none">
+      {/* Header */}
+      <div className="w-full max-w-md flex justify-between items-center mb-6 bg-white p-4 rounded-2xl shadow-sm border-2 border-yellow-200">
+        <div className="flex items-center gap-2 text-left">
+          <div className="bg-yellow-400 p-2 rounded-lg">
+            <Trophy className="text-white w-6 h-6" />
+          </div>
+          <div>
+            <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Bölüm</p>
+            <p className="text-xl font-black text-yellow-600 leading-none">{currentLevelIdx + 1} / 15</p>
+          </div>
+        </div>
+        <h1 className="text-lg font-bold text-gray-700">{level.title}</h1>
+      </div>
+
+      {/* Mesaj Paneli */}
+      <div className={`w-full max-w-md mb-4 p-4 rounded-xl text-center font-bold text-lg shadow-sm transition-all border-2 ${
+        gameState === 'won' ? 'bg-green-100 text-green-700 border-green-200' : 
+        gameState === 'failed' ? 'bg-red-100 text-red-700 border-red-200' : 
+        'bg-blue-100 text-blue-700 border-blue-200'
+      }`}>
+        {message}
+      </div>
+
+      {/* Oyun Alanı */}
+      <div className="relative bg-green-500 p-2 sm:p-4 rounded-[2rem] shadow-2xl border-b-8 border-green-700 mb-6">
+        <div 
+          className="grid gap-1" 
+          style={{ gridTemplateColumns: `repeat(${GRID_SIZE}, 1fr)` }}
+        >
+          {Array.from({ length: GRID_SIZE * GRID_SIZE }).map((_, i) => {
+            const r = Math.floor(i / GRID_SIZE);
+            const c = i % GRID_SIZE;
+            const isStart = r === level.start[0] && c === level.start[1];
+            const isEnd = r === level.end[0] && c === level.end[1];
+            const isBee = r === beePos[0] && c === beePos[1];
+            const isObstacle = level.obstacles.some(obs => obs[0] === r && obs[1] === c);
+
+            return (
+              <div 
+                key={i} 
+                className="w-14 h-14 sm:w-16 sm:h-16 bg-green-400 rounded-xl flex items-center justify-center text-3xl relative overflow-hidden shadow-inner border border-green-300"
+              >
+                {isStart && <Home className="text-green-700 w-8 h-8 opacity-30" />}
+                {isObstacle && <span role="img" aria-label="spider">🕸️</span>}
+                {isEnd && <span role="img" aria-label="flower" className="animate-bounce drop-shadow-md">🌻</span>}
+                {isBee && (
+                  <div className="z-20 transition-all duration-300 transform scale-125 drop-shadow-lg">
+                    <span role="img" aria-label="bee">🐝</span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Komut Listesi */}
+      <div className="w-full max-w-md bg-white p-4 rounded-2xl shadow-inner mb-6 min-h-[88px] flex items-center gap-2 overflow-x-auto border-2 border-gray-100 no-scrollbar">
+        {commands.length === 0 && <p className="text-gray-300 italic w-full text-center font-medium">Ok tuşlarına basarak yolu çiz!</p>}
+        {commands.map((cmd, idx) => (
+          <div key={idx} className="flex-shrink-0 bg-blue-500 p-2 rounded-xl text-white shadow-md animate-in fade-in zoom-in duration-200">
+            {cmd === 'UP' && <ArrowUp size={24} strokeWidth={3} />}
+            {cmd === 'DOWN' && <ArrowDown size={24} strokeWidth={3} />}
+            {cmd === 'LEFT' && <ArrowLeft size={24} strokeWidth={3} />}
+            {cmd === 'RIGHT' && <ArrowRight size={24} strokeWidth={3} />}
+          </div>
+        ))}
+      </div>
+
+      {/* Kontroller */}
+      <div className="w-full max-w-md grid grid-cols-2 gap-4">
+        {/* Yön Okları */}
+        <div className="grid grid-cols-3 gap-2">
+          <div />
+          <button 
+            onClick={() => addCommand('UP')} 
+            className="h-14 bg-white border-b-4 border-gray-300 active:border-b-0 active:translate-y-1 rounded-2xl flex items-center justify-center text-blue-600 shadow-md transition-all"
+            aria-label="Yukarı"
+          >
+            <ArrowUp strokeWidth={3} />
+          </button>
+          <div />
+          <button 
+            onClick={() => addCommand('LEFT')} 
+            className="h-14 bg-white border-b-4 border-gray-300 active:border-b-0 active:translate-y-1 rounded-2xl flex items-center justify-center text-blue-600 shadow-md transition-all"
+            aria-label="Sol"
+          >
+            <ArrowLeft strokeWidth={3} />
+          </button>
+          <button 
+            onClick={() => addCommand('DOWN')} 
+            className="h-14 bg-white border-b-4 border-gray-300 active:border-b-0 active:translate-y-1 rounded-2xl flex items-center justify-center text-blue-600 shadow-md transition-all"
+            aria-label="Aşağı"
+          >
+            <ArrowDown strokeWidth={3} />
+          </button>
+          <button 
+            onClick={() => addCommand('RIGHT')} 
+            className="h-14 bg-white border-b-4 border-gray-300 active:border-b-0 active:translate-y-1 rounded-2xl flex items-center justify-center text-blue-600 shadow-md transition-all"
+            aria-label="Sağ"
+          >
+            <ArrowRight strokeWidth={3} />
+          </button>
+        </div>
+
+        {/* Aksiyon Butonları */}
+        <div className="flex flex-col gap-2">
+          <button 
+            onClick={gameState === 'won' ? nextLevel : runGame}
+            disabled={isExecuting || (commands.length === 0 && gameState !== 'won')}
+            className={`flex-1 flex items-center justify-center gap-2 rounded-[1.5rem] font-black text-white text-xl shadow-lg transform transition active:scale-95 disabled:opacity-50 disabled:grayscale ${
+              gameState === 'won' ? 'bg-green-500 hover:bg-green-600 border-b-4 border-green-700' : 'bg-yellow-500 hover:bg-yellow-600 border-b-4 border-yellow-700'
+            }`}
+          >
+            {gameState === 'won' ? (
+              <>Sıradaki <ChevronRight /></>
+            ) : (
+              <>BAŞLA <Play fill="white" size={20} /></>
+            )}
+          </button>
+          <button 
+            onClick={clearCommands}
+            disabled={isExecuting}
+            className="h-12 bg-gray-200 text-gray-600 rounded-xl flex items-center justify-center gap-2 font-bold hover:bg-gray-300 active:scale-95 transition-all border-b-4 border-gray-400 active:border-b-0"
+          >
+            <RotateCcw size={20} /> Sil
+          </button>
+        </div>
+      </div>
+
+      <p className="mt-8 text-gray-400 text-xs font-bold tracking-widest uppercase">Kodlama Atölyesi v1.0</p>
+    </div>
+  );
+};
+
+export default App;
